@@ -9,6 +9,7 @@ import {
   OPPONENTS, BONUS_OPPONENT, FINAL_DRIVE_LABEL, dailySetup,
 } from './cars.js';
 import { simulatePerfect, engineTorque, enginePowerKW, RATING_LABEL } from './physics.js';
+import { tutorialPages, visualHTML, animateVisual } from './tutorial.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -44,6 +45,86 @@ export class UI {
     this.app.addEventListener('input', (e) => this.onInput(e));
 
     this._buildHUD();
+
+    // Tutorial-Zustand
+    this.tutorialOpen = false;
+    this.tutPage = 0;
+    this._tutRaf = 0;
+    // Klick auf den abgedunkelten Hintergrund schließt das Tutorial
+    $('#tutorial').addEventListener('click', (e) => {
+      if (e.target.id === 'tutorial') this.closeTutorial();
+    });
+    // Wischen auf Touch-Geräten blättert
+    let sx = null;
+    $('#tutorial').addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; }, { passive: true });
+    $('#tutorial').addEventListener('touchend', (e) => {
+      if (sx == null) return;
+      const dx = e.changedTouches[0].clientX - sx;
+      sx = null;
+      if (Math.abs(dx) > 60) this.tutorialStep(dx < 0 ? 1 : -1);
+    });
+  }
+
+  /* ================= Tutorial ================= */
+
+  openTutorial(page = 0) {
+    if (this.tutorialOpen) return;
+    // Läuft gerade ein Rennen, wird es pausiert
+    const g = this.game;
+    if (g.state === 'race' && !g.paused) g.togglePause(true);
+    this.tutorialOpen = true;
+    this.tutPages = tutorialPages(this.isTouch);
+    this.tutPage = Math.max(0, Math.min(page, this.tutPages.length - 1));
+    $('#tut-dots').innerHTML = this.tutPages.map((p, i) => `<button class="tut-dot" data-action="tut-go" data-arg="${i}" aria-label="Seite ${i + 1}: ${esc(p.title)}"></button>`).join('');
+    this._renderTutorial();
+    $('#tutorial').classList.add('open');
+    // Animationsschleife für die Grafik der aktuellen Seite
+    const loop = (now) => {
+      if (!this.tutorialOpen) return;
+      const pg = this.tutPages[this.tutPage];
+      animateVisual(pg.visual, $('#tut-visual'), Math.max(0, now - this._tutT0) / 1000);
+      this._tutRaf = requestAnimationFrame(loop);
+    };
+    this._tutRaf = requestAnimationFrame(loop);
+  }
+
+  closeTutorial() {
+    if (!this.tutorialOpen) return;
+    this.tutorialOpen = false;
+    cancelAnimationFrame(this._tutRaf);
+    $('#tutorial').classList.remove('open');
+    const st = Storage.get();
+    if (!st.tutorialSeen) { st.tutorialSeen = true; Storage.save(); }
+  }
+
+  /** dir: +1 / -1; nach der letzten Seite schließt „Weiter“ das Tutorial */
+  tutorialStep(dir) {
+    if (!this.tutorialOpen) return;
+    const n = this.tutPage + dir;
+    if (n >= this.tutPages.length) { this.closeTutorial(); return; }
+    if (n < 0 || n === this.tutPage) return;
+    this.tutPage = n;
+    this._renderTutorial();
+  }
+
+  _renderTutorial() {
+    const p = this.tutPages[this.tutPage];
+    const last = this.tutPage === this.tutPages.length - 1;
+    $('#tut-kicker').textContent = `${p.kicker} · ${this.tutPage + 1}/${this.tutPages.length}`;
+    $('#tut-title').textContent = p.title;
+    $('#tut-body').innerHTML = p.body;
+    $('#tut-body').scrollTop = 0;
+    $('#tut-visual').innerHTML = visualHTML(p.visual, this.isTouch);
+    $('#tut-visual').dataset.v = p.visual;
+    $('#tut-prev').disabled = this.tutPage === 0;
+    $('#tut-next').textContent = last ? 'Los geht’s!' : 'Weiter ›';
+    $$('#tut-dots .tut-dot').forEach((d, i) => d.classList.toggle('on', i === this.tutPage));
+    this._tutT0 = performance.now();
+    // Kurze Einblend-Animation beim Seitenwechsel
+    const dlg = $('.tut-dialog');
+    dlg.classList.remove('flip');
+    void dlg.offsetWidth;
+    dlg.classList.add('flip');
   }
 
   /* ================= Navigation ================= */
@@ -143,6 +224,11 @@ export class UI {
       case 'retry': g.retry(); break;
       case 'next': g.nextOpponent(); break;
       case 'menu': g.quitToMenu(); break;
+      case 'tutorial': this.openTutorial(); break;
+      case 'tut-next': this.tutorialStep(1); break;
+      case 'tut-prev': this.tutorialStep(-1); break;
+      case 'tut-go': this.tutorialStep(+arg - this.tutPage); break;
+      case 'tut-close': this.closeTutorial(); break;
       default: break;
     }
   }
@@ -237,6 +323,12 @@ export class UI {
             <div><b class="num">${s.stats.bestRt != null ? fmtTime(s.stats.bestRt) : '–'}</b><span>Beste RT</span></div>
           </div>
         </div>
+        <button class="tile tile-tutorial glass" data-action="tutorial">
+          <div class="tile-kicker">Tutorial</div>
+          <div class="tile-title sm">So spielst du</div>
+          <div class="tile-sub">Ziel, Tasten, Launch &amp; Schalten</div>
+          <div class="tile-cta">Öffnen <span>→</span></div>
+        </button>
       </div>`;
   }
 
@@ -573,14 +665,16 @@ export class UI {
         <div class="tile glass keys-tile">
           <div class="tile-kicker">Steuerung</div>
           <table class="keys">
-            <tr><td><kbd>Leertaste</kbd> halten</td><td>Gas · Launch-Drehzahl halten (vor dem Start)</td></tr>
-            <tr><td><kbd>↑</kbd> oder <kbd>Shift</kbd></td><td>Launch bei Grün · Hochschalten</td></tr>
+            <tr><td><kbd>Shift</kbd> halten</td><td>Gas · Launch-Drehzahl halten (vor dem Start)</td></tr>
+            <tr><td><kbd>Leertaste</kbd> oder <kbd>↑</kbd></td><td>Launch bei Grün · Hochschalten</td></tr>
             <tr><td><kbd>Esc</kbd> / <kbd>P</kbd></td><td>Pause</td></tr>
-            <tr><td><kbd>Enter</kbd> / <kbd>R</kbd></td><td>Nochmal (Ergebnis-Screen)</td></tr>
+            <tr><td><kbd>Enter</kbd> / <kbd>R</kbd> / <kbd>Leertaste</kbd></td><td>Nochmal (Ergebnis-Screen)</td></tr>
             <tr><td><kbd>M</kbd></td><td>Ton an/aus</td></tr>
+            <tr><td><kbd>H</kbd></td><td>Tutorial (im Menü)</td></tr>
             <tr><td>Touch links</td><td>GAS halten (Launch-Drehzahl)</td></tr>
             <tr><td>Touch rechts</td><td>LAUNCH / SCHALTEN</td></tr>
           </table>
+          <button class="btn btn-ghost" data-action="tutorial">Tutorial öffnen</button>
         </div>
         <div class="tile glass danger-tile">
           <div class="tile-kicker">Speicherstand</div>

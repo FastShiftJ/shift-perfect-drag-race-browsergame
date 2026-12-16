@@ -30,6 +30,7 @@ function defaultSave() {
     daily: { lastDate: '', streak: 0, bestStreak: 0, best: {} }, // best: datum -> et
     stats: { races: 0, wins: 0, perfectShifts: 0, bestRt: null },
     colors: {},           // carId -> Lackfarbe
+    tutorialSeen: false,  // Tutorial beim ersten Start automatisch zeigen
     settings: { quality: 'high', volume: 0.7, muted: false },
   };
 }

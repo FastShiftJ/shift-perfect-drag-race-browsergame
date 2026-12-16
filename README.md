@@ -16,6 +16,7 @@ shift-perfect/
 ├── js/scene.js         Three.js-Szene, Automodelle, Partikel, Kamera
 ├── js/audio.js         Synthetischer WebAudio-Sound
 ├── js/ui.js            Menüs, Garage, Tuning-Diagramm, HUD, Timeslip
+├── js/tutorial.js      Mehrseitiges Tutorial mit animierten Grafiken
 ├── js/storage.js       Versionierter Speicherstand, Ghost-Kompression, Daily-Serie
 └── assets/             Icon, Thumbnail für die Spielkarte
 ```
@@ -35,11 +36,12 @@ Dann `http://localhost:8000` öffnen. (Beim Öffnen per Doppelklick erscheint ei
 
 | Eingabe | Aktion |
 |---|---|
-| Leertaste halten | Gas: Drehzahl vor dem Start ins grüne Launch-Fenster bringen |
-| ↑ oder Shift | Bei Grün: Launch · im Rennen: hochschalten (LEDs blau = Perfect) |
+| Shift halten | Gas: Drehzahl vor dem Start ins grüne Launch-Fenster bringen |
+| Leertaste oder ↑ | Bei Grün: Launch · im Rennen: hochschalten (LEDs blau = Perfect) |
 | Esc / P | Pause |
-| Enter / R | Nochmal (Ergebnis-Screen) |
+| Enter / R / Leertaste | Nochmal (Ergebnis-Screen) |
 | M | Ton an/aus |
+| H | Tutorial (im Menü; auch über die Kachel „Tutorial“ oder das ? oben rechts) |
 | Touch links | GAS halten |
 | Touch rechts | LAUNCH / SCHALTEN |
 

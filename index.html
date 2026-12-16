@@ -37,6 +37,7 @@
       <div class="top-right">
         <div id="credits-pill" class="glass pill-credits"><span class="cr-icon">◆</span><b id="credits-value" class="num">0</b><small>Cr</small></div>
         <button id="mute-btn" class="glass icon-btn" data-action="mute" aria-label="Ton aus"><span class="snd-on">🔊</span><span class="snd-off">🔇</span></button>
+        <button class="glass icon-btn" data-action="tutorial" aria-label="Tutorial">?</button>
         <button class="glass icon-btn" data-action="nav" data-arg="settings" aria-label="Einstellungen">⚙</button>
       </div>
     </header>
@@ -106,7 +107,26 @@
         <h2>Pause</h2>
         <button class="btn btn-accent big" data-action="resume">Weiter</button>
         <button class="btn big" data-action="restart">Neustart</button>
+        <button class="btn big" data-action="tutorial">Tutorial</button>
         <button class="btn btn-ghost big" data-action="quit">Zum Menü</button>
+      </div>
+    </div>
+
+    <!-- Tutorial (Inhalt wird von ui.js / tutorial.js gerendert) -->
+    <div id="tutorial" class="overlay" role="dialog" aria-modal="true" aria-labelledby="tut-title">
+      <div class="dialog glass tut-dialog">
+        <button class="tut-x" data-action="tut-close" aria-label="Tutorial schließen">✕</button>
+        <div class="tut-visual" id="tut-visual"></div>
+        <div class="tut-text">
+          <div class="tile-kicker" id="tut-kicker"></div>
+          <h2 id="tut-title"></h2>
+          <div class="tut-body" id="tut-body"></div>
+        </div>
+        <div class="tut-nav">
+          <button class="btn btn-ghost" id="tut-prev" data-action="tut-prev">‹ Zurück</button>
+          <div class="tut-dots" id="tut-dots"></div>
+          <button class="btn btn-accent" id="tut-next" data-action="tut-next">Weiter ›</button>
+        </div>
       </div>
     </div>
 

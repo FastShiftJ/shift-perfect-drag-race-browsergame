@@ -61,6 +61,8 @@ class Game {
     this.world.setCar('player', st.selectedCar, this.carColor(st.selectedCar));
     this.world.setCameraMode('menu');
     this.ui.show('menu');
+    // Beim allerersten Start das Tutorial zeigen
+    if (!st.tutorialSeen) setTimeout(() => { if (this.state === 'menu') this.ui.openTutorial(); }, 700);
 
     requestAnimationFrame((t) => this._frame(t));
   }
@@ -72,25 +74,43 @@ class Game {
     const unlock = () => this.audio.unlock();
     for (const ev of ['pointerdown', 'keydown', 'touchend']) window.addEventListener(ev, unlock, { capture: true, passive: true });
 
+    /*
+     * Tastenbelegung:
+     *   Shift (links/rechts) halten = Gas → vor dem Start hochdrehen
+     *   Leertaste oder ↑           = Launch bei Grün · Hochschalten
+     */
     window.addEventListener('keydown', (e) => {
       const tag = e.target && e.target.tagName;
       if (tag === 'INPUT' && e.code !== 'Escape') return;
+
+      // Tutorial geöffnet: Tasten blättern nur durch die Seiten
+      if (this.ui.tutorialOpen) {
+        if (['ArrowRight', 'Enter', 'Space'].includes(e.code)) { e.preventDefault(); if (!e.repeat) this.ui.tutorialStep(1); }
+        else if (e.code === 'ArrowLeft') { e.preventDefault(); this.ui.tutorialStep(-1); }
+        else if (e.code === 'Escape') { e.preventDefault(); this.ui.closeTutorial(); }
+        return;
+      }
+
       switch (e.code) {
-        case 'Space':
-          e.preventDefault();
-          if (this.state === 'race') this.input.gas = true;
-          else if (this.state === 'result' && !e.repeat && performance.now() - this.resultAt > 800) this.retry();
-          break;
-        case 'ArrowUp':
         case 'ShiftLeft':
         case 'ShiftRight':
-          e.preventDefault();
-          if (!e.repeat) this.action();
+          if (this.state === 'race') { e.preventDefault(); this.input.gas = true; }
+          break;
+        case 'Space':
+        case 'ArrowUp':
+          // Im Rennen/Ergebnis nie einen fokussierten Button „mitklicken“
+          if (this.state !== 'menu') e.preventDefault();
+          if (e.repeat) break;
+          if (this.state === 'race') this.action();
+          else if (this.state === 'result' && e.code === 'Space' && performance.now() - this.resultAt > 800) this.retry();
           break;
         case 'Escape':
         case 'KeyP':
           if (this.state === 'race') this.togglePause();
           else if (this.state === 'menu' && this.ui.current && this.ui.current !== 'menu') this.ui.show('menu');
+          break;
+        case 'KeyH':
+          if (this.state === 'menu') this.ui.openTutorial();
           break;
         case 'KeyM':
           this.toggleMute();
@@ -105,7 +125,8 @@ class Game {
       }
     });
     window.addEventListener('keyup', (e) => {
-      if (e.code === 'Space') this.input.gas = false;
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.input.gas = false;
+      if (e.code === 'Space' && this.state !== 'menu') e.preventDefault();
     });
     window.addEventListener('blur', () => { this.input.gas = false; });
     document.addEventListener('visibilitychange', () => {
@@ -240,6 +261,9 @@ class Game {
     this.ui.showPause(false);
     this.ui.setupHUD({ spec, oppName, hasOpp: !!(opp || ghost) });
     this.ui.showHUD(true);
+
+    // Fokus von Buttons nehmen, damit die Leertaste nur schaltet
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
 
     this.state = 'race';
     this.paused = false;
@@ -423,8 +447,8 @@ class Game {
     if (r.over || r.foul) return;
     const p = r.player;
     const touch = this.ui.isTouch;
-    const gasKey = touch ? '<b>GAS</b>' : '<kbd>Leertaste</kbd>';
-    const goKey = touch ? '<b>LAUNCH</b>' : '<kbd>↑</kbd>';
+    const gasKey = touch ? '<b>GAS</b>' : '<kbd>Shift</kbd>';
+    const goKey = touch ? '<b>LAUNCH</b>' : '<kbd>Leertaste</kbd>';
     if (p.phase === 'pre') {
       if (r.t < r.greenAt) {
         this.ui.setHint(`${gasKey} halten → Nadel ins <span class="g">grüne Fenster</span><br>Bei <span class="g">GRÜN</span>: ${goKey}`);
@@ -432,7 +456,7 @@ class Game {
         this.ui.setHint(`Los! Drück ${goKey}!`, 'warn');
       } else this.ui.setHint(`<span class="g">GRÜN!</span> ${goKey}`, 'go');
     } else if (p.phase === 'run' && !r.shiftHintShown && p.time > 0.5) {
-      this.ui.setHint(`Schalten mit ${touch ? '<b>SCHALTEN</b>' : '<kbd>↑</kbd> / <kbd>Shift</kbd>'}, wenn die LEDs <span class="b">blau</span> blinken`);
+      this.ui.setHint(`Schalten mit ${touch ? '<b>SCHALTEN</b>' : '<kbd>Leertaste</kbd>'}, wenn die LEDs <span class="b">blau</span> blinken`);
     }
   }
 
