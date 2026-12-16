@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Shift Perfect – Fast-Shift_J Studios</title>
+  <meta name="claude:search" content="Shift Perfect ist ein Drag-Race-Browserspiel über die Viertelmeile bei Nacht. Man hält die Launch-Drehzahl, startet bei Grün am Christmas Tree und schaltet nach Shift-Lights möglichst perfekt; danach gibt es einen Timeslip. Mit Karriere gegen KI-Gegner, Time Attack gegen den eigenen Ghost, Daily Challenge, Tuning und Garage in dunkler Glas-Optik.">
+  <link rel="artifact-thumbnail" href="assets/thumbnail.jpg">
+  <meta name="description" content="Shift Perfect: Viertelmeilen-Drag-Race im Browser. Perfekter Launch, perfekte Schaltpunkte – von Fast-Shift_J Studios.">
+  <meta property="og:title" content="Shift Perfect – Drag Race">
+  <meta property="og:description" content="Reaktionszeit, Launch, Shift-Lights: Wer schaltet perfekt?">
+  <meta property="og:image" content="assets/thumbnail.jpg">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icon-180.png">
+  <link rel="stylesheet" href="css/style.css">
+  <!-- Three.js über CDN (kein Build-Schritt nötig) -->
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="scene" aria-label="3D-Rennstrecke"></canvas>
+  <div id="vignette"></div>
+
+  <div id="app">
+    <!-- Kopfzeile in den Menüs -->
+    <header id="topbar">
+      <button class="glass icon-btn back-btn" data-action="back" aria-label="Zurück">‹</button>
+      <div class="brand">
+        <div class="brand-mark">SP</div>
+        <div><b>SHIFT PERFECT</b><small>Fast-Shift_J Studios</small></div>
+      </div>
+      <div class="top-right">
+        <div id="credits-pill" class="glass pill-credits"><span class="cr-icon">◆</span><b id="credits-value" class="num">0</b><small>Cr</small></div>
+        <button id="mute-btn" class="glass icon-btn" data-action="mute" aria-label="Ton aus"><span class="snd-on">🔊</span><span class="snd-off">🔇</span></button>
+        <button class="glass icon-btn" data-action="nav" data-arg="settings" aria-label="Einstellungen">⚙</button>
+      </div>
+    </header>
+
+    <!-- Menü-Bildschirme (Inhalt wird von ui.js gerendert) -->
+    <section class="screen" id="screen-menu"></section>
+    <section class="screen" id="screen-garage"></section>
+    <section class="screen" id="screen-tuning"></section>
+    <section class="screen" id="screen-career"></section>
+    <section class="screen" id="screen-timeattack"></section>
+    <section class="screen" id="screen-daily"></section>
+    <section class="screen" id="screen-settings"></section>
+    <section class="screen" id="screen-result"></section>
+
+    <!-- HUD während des Rennens -->
+    <section id="hud">
+      <div class="hud-top">
+        <button class="glass icon-btn" data-action="pause" aria-label="Pause">❚❚</button>
+        <div class="race-progress glass">
+          <div class="lane" id="hud-opp-lane"><span id="hud-opp-name"></span><div class="pbar"><i id="hud-opp-bar"></i></div></div>
+          <div class="lane me"><span>DU</span><div class="pbar"><i id="hud-me-bar"></i></div></div>
+        </div>
+        <div class="hud-timer glass"><span id="hud-time" class="num">0,000</span><small>s</small></div>
+      </div>
+
+      <div id="hud-tree" class="glass" aria-hidden="true">
+        <div class="col" data-lane="opp"><i class="b pre"></i><i class="b stage"></i><i class="b amber"></i><i class="b amber"></i><i class="b amber"></i><i class="b green"></i><i class="b red"></i></div>
+        <div class="col" data-lane="player"><i class="b pre"></i><i class="b stage"></i><i class="b amber"></i><i class="b amber"></i><i class="b amber"></i><i class="b green"></i><i class="b red"></i></div>
+      </div>
+
+      <div id="hud-center">
+        <div id="hud-hint"></div>
+        <div id="hud-rating"></div>
+      </div>
+
+      <div id="hud-gauge">
+        <div id="leds"></div>
+        <svg id="tacho" viewBox="0 0 220 220" aria-hidden="true">
+          <defs>
+            <linearGradient id="tachoGrad" x1="0" x2="1" y1="0" y2="0">
+              <stop offset="0" stop-color="#ffb066"/><stop offset="1" stop-color="#ff7a00"/>
+            </linearGradient>
+          </defs>
+          <path id="tacho-bg" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="12" stroke-linecap="round"/>
+          <path id="tacho-red" fill="none" stroke="#ff3030" stroke-opacity="0.55" stroke-width="12"/>
+          <path id="tacho-window" fill="none" stroke="#2bff7a" stroke-width="5" stroke-linecap="round"/>
+          <path id="tacho-fill" fill="none" stroke="url(#tachoGrad)" stroke-width="12" stroke-linecap="round" pathLength="1000" stroke-dasharray="0 1000"/>
+          <line id="tacho-marker" stroke="#4fd8ff" stroke-width="3" stroke-linecap="round"/>
+          <g id="tacho-ticks"></g>
+        </svg>
+        <div class="gauge-readout">
+          <div id="hud-gear">N</div>
+          <div class="spd"><span id="hud-speed" class="num">0</span><small>km/h</small></div>
+          <div class="rpm"><span id="hud-rpm" class="num">0</span> <small>U/min</small></div>
+        </div>
+      </div>
+
+      <div id="touch-controls">
+        <button id="btn-gas" aria-label="Gas halten">GAS<small>halten</small></button>
+        <button id="btn-shift" aria-label="Launch und Schalten">LAUNCH</button>
+      </div>
+    </section>
+
+    <!-- Pause -->
+    <div id="pause" class="overlay">
+      <div class="dialog glass">
+        <h2>Pause</h2>
+        <button class="btn btn-accent big" data-action="resume">Weiter</button>
+        <button class="btn big" data-action="restart">Neustart</button>
+        <button class="btn btn-ghost big" data-action="quit">Zum Menü</button>
+      </div>
+    </div>
+
+    <!-- Bestätigungsdialog -->
+    <div id="modal" class="overlay">
+      <div class="dialog glass">
+        <h2 id="modal-title"></h2>
+        <p id="modal-text" class="muted"></p>
+        <div class="dialog-actions">
+          <button id="modal-cancel" class="btn btn-ghost">Abbrechen</button>
+          <button id="modal-ok" class="btn btn-accent">OK</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" role="status" aria-live="polite"></div>
+    <div id="rotate-hint"><div>⟳</div><p>Bitte das Gerät quer halten</p></div>
+  </div>
+
+  <!-- Ladebildschirm mit Hinweis für den Start ohne Server -->
+  <div id="loading">
+    <div class="brand-mark big">SP</div>
+    <div class="loading-title">SHIFT PERFECT</div>
+    <div id="loading-msg"><span class="spinner"></span></div>
+  </div>
+  <script>
+    // Falls die Module nicht laden (z. B. Start per file:// oder offline), Hinweis anzeigen
+    setTimeout(function () {
+      if (window.__spBooted) return;
+      var m = document.getElementById('loading-msg');
+      var file = location.protocol === 'file:';
+      m.innerHTML = file
+        ? 'Dein Browser blockiert JavaScript-Module bei <b>file://</b>.<br><small>Starte einen lokalen Server im Spielordner, z. B. <code>python3 -m http.server</code>, und öffne <code>http://localhost:8000</code>.</small>'
+        : 'Laden dauert ungewöhnlich lange…<br><small>Für Three.js wird eine Internetverbindung (CDN) benötigt.</small>';
+    }, 6000);
+  </script>
+  <script type="module" src="js/game.js"></script>
+</body>
+</html>
